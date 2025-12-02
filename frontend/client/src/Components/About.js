@@ -10,7 +10,6 @@ const About = () => {
     const [message, setMessage] = useState('');
     const num = useRef();
     num.current = 1;
-
     //A state variable to display all the posts
     const [theme, setTheme] = useState([]);
     //A state variable to check to display posts or not
@@ -25,29 +24,44 @@ const About = () => {
                     Accept: "application/json",
                     "Content-Type": "application/json",
                 },
-                credentials: "include"
-                //The above statement is required as here we are sending cookies HERE
+                credentials: "include"   // send cookie to Django
             });
-            //Here let's compare it with the Promises ,
-            //val11=response,val2=response.json(); and val1 is the first promise hit data received
+
             const data = await response.json();
             console.log(data);
             setUserData(data);
+
             if (response.status === 200) {
                 console.log("Perfectly executed");
                 setCheck(true);
+            } else {
+                // e.g. 401 from middleware
+                throw new Error("Unauthorized");
             }
-            else if (!response.status === 200) {
-                setCheck(false);
-                console.log("Error occurred");
-                navigate('/login');
+
+        } catch (err) {
+            console.log("Request unauthorised");
+            const alertBox = document.getElementById('alertBox');
+            if (alertBox) {
+                alertBox.innerHTML = `<div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>Sorry!</strong> Login First only then You can add Post.
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>`;
+
+                setTimeout(() => {
+                    alertBox.innerHTML = '';
+                }, 3000)
             }
-        } catch (e) {
-            console.log("Error in about: ", e);
-            setCheck(false);
-            navigate('/login');
+            navigate('/');
         }
     }
+
+    useEffect(() => {
+        hitBackendAbout();
+        // eslint-disable-next-line
+    }, [])
 
     //Function which is triggered on submitting the messageBox 
     const submitPost = async (e) => {
@@ -61,12 +75,11 @@ const About = () => {
             credentials: "include",
             body: JSON.stringify({
                 name: userData.name,
-                message: message
+                message
             })
         })
-
         const data = await response.json();
-        if (!data || response.status !== 201) {
+        if (response.status == 400 || !data) {
             const alertBox = document.getElementById('alertBox');
             alertBox.innerHTML = `<div class="alert alert-danger alert-dismissible fade show" role="alert">
             <strong>OOP's! </strong>Your post has not been added.
@@ -82,7 +95,7 @@ const About = () => {
         else {
             const alertBox = document.getElementById('alertBox');
             alertBox.innerHTML = `<div class="alert alert-success alert-dismissible fade show" role="alert">
-            <strong>Hurrah! </strong>Your post has been added successfully.
+            <strong>Congrats! </strong>Your post has been added successfully.
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
               <span aria-hidden="true">&times;</span>
             </button>
@@ -92,125 +105,62 @@ const About = () => {
                 alertBox.innerHTML = '';
             }, 3000)
             setMessage('');
+            setTheme(data);
+            setCheck(false);
+
         }
     }
-
-    useEffect(() => {
-        hitBackendAbout();
-    }, [])
-
     return (
         <>
-            <div id="alertBox"></div>
-            {
-                !check ?
-                    <>
-                        <div className="container mt-5">
-                            <div className="row">
-                                <div className="col-md-12 text-center">
-                                    <h1>You are not logged in</h1>
-                                </div>
-                            </div>
-                        </div>
-                    </>
-                    :
-                    <div className="container emp-profile my-5">
-                        <form method="">
-                            <div className="row">
-                                <div className="col-md-4">
-                                    <div className="profile-img">
-                                        <img src="https://source.unsplash.com/random/400x400?face" alt="user" />
-                                    </div>
-                                </div>
-                                <div className="col-md-6">
-                                    <div className="profile-head">
-                                        <h5>{userData.name}</h5>
-                                        <h6>{userData.email}</h6>
-                                        <p className="profile-rating mt-3 mb-5">Country : <span>{userData.country}</span></p>
-
-                                        <ul className="nav nav-tabs" id="myTab" role="tablist">
-                                            <li className="nav-item">
-                                                <a className="nav-link active" id="home-tab" data-toggle="tab" href="#home"
-                                                    role="tab" aria-controls="home" aria-selected="true">About</a>
-                                            </li>
-                                            <li className="nav-item">
-                                                <a className="nav-link" id="profile-tab" data-toggle="tab" href="#profile"
-                                                    role="tab" aria-controls="profile" aria-selected="false">Messages</a>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="row mt-3">
-                                <div className="col-md-4">
-                                    <div className="profile-work">
-                                        <p>ADDRESS</p>
-                                        <p>{userData.address}</p>
-                                        <p>CITY</p>
-                                        <p>{userData.city}</p>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-8">
-                                    <div className="tab-content profile-tab" id="myTabContent">
-                                        <div className="tab-pane fade show active" id="home" role="tabpanel" aria-labelledby="home-tab">
-                                            <div className="row">
-                                                <div className="col-md-6">
-                                                    <label>Name</label>
-                                                </div>
-                                                <div className="col-md-6">
-                                                    <p>{userData.name}</p>
-                                                </div>
-                                            </div>
-                                            <div className="row">
-                                                <div className="col-md-6">
-                                                    <label>Email</label>
-                                                </div>
-                                                <div className="col-md-6">
-                                                    <p>{userData.email}</p>
-                                                </div>
-                                            </div>
-                                            <div className="row">
-                                                <div className="col-md-6">
-                                                    <label>Country</label>
-                                                </div>
-                                                <div className="col-md-6">
-                                                    <p>{userData.country}</p>
-                                                </div>
-                                            </div>
-                                            <div className="row">
-                                                <div className="col-md-6">
-                                                    <label>City</label>
-                                                </div>
-                                                <div className="col-md-6">
-                                                    <p>{userData.city}</p>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="tab-pane fade" id="profile" role="tabpanel" aria-labelledby="profile-tab">
-                                            <form method="POST" onSubmit={submitPost}>
-                                                <div className="form-group">
-                                                    <label htmlFor="exampleFormControlTextarea1">Write your message here</label>
-                                                    <textarea
-                                                        className="form-control"
-                                                        id="exampleFormControlTextarea1"
-                                                        rows="3"
-                                                        value={message}
-                                                        onChange={(e) => setMessage(e.target.value)}
-                                                    ></textarea>
-                                                </div>
-                                                <button type="submit" className="btn btn-primary">Post</button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Optionally you can render 'theme' posts here if you want */}
+            <div className="jumbotron p-3 p-md-5 mt-3 text-white rounded bg-dark">
+                <div className="px-0">
+                    <div className="form-group text-center">
+                        <h1><span className="badge badge-danger">Hi! {userData.name}, Start your Thought Sharing Journey</span></h1>
+                        <form method='POST'>
+                            <textarea className="form-control" style={{ fontSize: '30px' }} id="exampleFormControlTextarea1" onChange={(e) => {
+                                setMessage(e.target.value);
+                            }} rows="4" value={message}></textarea>
+                            <button type="button" className="btn btn-danger btn-lg btn-block mt-4" onClick={submitPost}>Submit your Quote</button>
                         </form>
                     </div>
+                </div>
+            </div>
+            <div className='my-3 text-center'>
+                <h1><span className="badge badge-primary">Your Posts</span></h1>
+            </div>
+            {
+                check ? <div className="row mb-2">
+                    {
+                        userData.messages?.map((elem) => {
+                            return <div className="jumbotron jumbotron-fluid">
+                                <div className="container">
+                                    <p className="display-4 text-success text-center">POST {num.current++}</p>
+                                    <hr className='my-1'></hr>
+                                    <h2 className="display-4 text-center text-dark">{"'" + elem.message + "'"}</h2>
+                                    <hr className='my-1'></hr>
+                                </div>
+                            </div>
+                        })
+                    }
+                </div>
+
+                    :
+                    <div className="row mb-2">
+                        {
+                            theme.map((elem) => {
+                                return <div className="jumbotron jumbotron-fluid">
+                                    <div className="container">
+                                        <h3 className="display-3 text-success text-center">POST {num.current++}</h3>
+                                        <hr className='my-1'></hr>
+                                        <h2 className="display-4 text-center text-dark">{elem.message}</h2>
+                                        <hr className='my-1'></hr>
+                                    </div>
+                                </div>
+                            })
+                        }
+                    </div>
+
+
             }
         </>
     )

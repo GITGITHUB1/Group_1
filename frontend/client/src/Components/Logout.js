@@ -34,7 +34,8 @@ const Logout = () => {
         }
       }
     })
-  }, [dispatch, navigate, state]);
+  // eslint-disable-next-line
+  }, []);
 
   return (
     <></>

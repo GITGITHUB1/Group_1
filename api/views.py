@@ -8,7 +8,6 @@ from .models import User, Message, Token
 from .utils import hash_password, verify_password
 from .jwt_utils import create_jwt
 
-
 def require_auth(request):
     """
     Helper used by protected routes. If the user is not authenticated,
@@ -17,6 +16,8 @@ def require_auth(request):
     if getattr(request, "user_obj", None) is None:
         return JsonResponse({"error": "Unauthorised User"}, status=401)
     return None
+
+
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -112,21 +113,40 @@ class LoginView(View):
         resp = JsonResponse(
             {"message": "Successfully Logged In", "token": token}, status=200
         )
-        # same cookie name as old Node backend
-        resp.set_cookie("tokenize", token, httponly=True)
+        resp.set_cookie(
+            "tokenize",
+            token,
+            httponly=True,
+            samesite="None",
+            secure=True,   
+        )
         return resp
+
 
 
 def about_view(request):
     """
     GET /about   (protected)
-    Returns basic user profile info for the logged-in user.
+    Returns basic user profile info for the logged-in user
+    + all of their messages.
     """
     err = require_auth(request)
     if err:
         return err
 
     u = request.user_obj
+
+    # all messages by this user
+    user_messages = Message.objects(user=u)
+    msgs = [
+        {
+            "name": m.name,
+            "message": m.message,
+            "date": m.date.isoformat() if m.date else None,
+        }
+        for m in user_messages
+    ]
+
     return JsonResponse(
         {
             "name": u.name,
@@ -134,9 +154,12 @@ def about_view(request):
             "country": u.country,
             "city": u.city,
             "address": u.address,
+            "messages": msgs,   # important for About.js (userData.messages)
         },
         status=200,
     )
+
+
 
 
 @csrf_exempt
@@ -148,7 +171,7 @@ def quote_view(request):
         "name": "...",
         "message": "..."
     }
-    Adds a message for the logged-in user.
+    Adds a message for the logged-in user and returns updated list.
     """
     if request.method != "POST":
         return JsonResponse({"detail": "Method not allowed"}, status=405)
@@ -168,8 +191,21 @@ def quote_view(request):
     if not name or not message_text:
         return JsonResponse({"error": "Fill all the details"}, status=400)
 
+    # Save the new message
     Message(user=request.user_obj, name=name, message=message_text).save()
-    return JsonResponse({"message": "Message added successfully"}, status=201)
+
+    # Return updated messages list for this user (for About.js theme state)
+    user_messages = Message.objects(user=request.user_obj)
+    msgs = [
+        {
+            "name": m.name,
+            "message": m.message,
+            "date": m.date.isoformat() if m.date else None,
+        }
+        for m in user_messages
+    ]
+
+    return JsonResponse(msgs, safe=False, status=201)
 
 
 def getposts_view(request):
@@ -213,7 +249,6 @@ def logout_view(request):
     POST /logout
     Deletes the current token from DB and clears the cookie.
     """
-    # only POST makes sense, but we won't 405 on GET to keep it simple
     token = request.COOKIES.get("tokenize")
     if token:
         Token.objects(token=token).delete()
